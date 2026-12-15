@@ -1,0 +1,94 @@
+name: APK
+
+# Android APK'yı derler, imzalar ve "Releases" sayfasına koyar.
+# Elle çalıştırmak için: Actions > APK > Run workflow
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Capacitor projesini hazirla
+        run: |
+          set -e
+          mkdir -p app/www
+          cp index.html icon-192.png icon-512.png app/www/
+          cp apk/capacitor.config.json app/
+          cd app
+          npm init -y > /dev/null
+          npm i --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          ! grep -q 'https\?://[a-z]*\.\(googleapis\|gstatic\|cdnjs\|jsdelivr\|unpkg\)' www/index.html
+          npx cap add android
+          npx cap sync android
+
+      - name: Android ayarlari (yatay, tam ekran, simge, surum)
+        run: |
+          set -e
+          cd app/android
+          A=app/src/main
+          RES=$A/res
+          sed -i 's|<activity|<activity android:screenOrientation="sensorLandscape"|' $A/AndroidManifest.xml
+          grep -q sensorLandscape $A/AndroidManifest.xml
+          mkdir -p $A/java/com/kutahya/ejderha
+          cp ../../apk/MainActivity.java $A/java/com/kutahya/ejderha/MainActivity.java
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" app/build.gradle
+          grep -n "versionCode\|versionName" app/build.gradle
+          for d in $RES/mipmap-*dpi; do
+            [ -d "$d" ] || continue
+            cp ../../icon-192.png $d/ic_launcher.png
+            cp ../../icon-192.png $d/ic_launcher_round.png
+          done
+          cp -r ../../apk/res/. $RES/
+          sed -i 's|@drawable/splash|@color/na_bg|' $RES/values/styles.xml || true
+          cat $A/AndroidManifest.xml
+
+      - name: Derle
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Imzala
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          set -e
+          [ -n "$KEYSTORE_B64" ] || { echo "KEYSTORE_B64 gizli degeri yok"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          IN=$(ls app/android/app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p out
+          "$BT/zipalign" -f -p 4 "$IN" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-key-alias neonabyss --ks-pass env:KS_PASS --out out/kutahya-ejderha.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/release.p12"
+          "$BT/apksigner" verify --print-certs out/kutahya-ejderha.apk
+          sha256sum out/kutahya-ejderha.apk
+          echo "--- izinler ---"
+          "$BT/aapt2" dump permissions out/kutahya-ejderha.apk
+          "$BT/aapt2" dump badging out/kutahya-ejderha.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|launchable-activity)" | cut -c1-160
+
+      - name: Surum olarak yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" out/kutahya-ejderha.apk \
+            --title "Kütahya Ejderhası APK #${{ github.run_number }}" \
+            --notes "Android için Kütahya Ejderhası: yatay, tam ekran, internet gerekmez. İndirip aç; ilk kurulumda 'bilinmeyen kaynaklardan yükle' izni gerekir." \
+            --latest

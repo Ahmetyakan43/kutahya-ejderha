@@ -1,0 +1,9 @@
+{
+  "appId": "com.kutahya.ejderha",
+  "appName": "Kütahya Ejderhası",
+  "webDir": "www",
+  "backgroundColor": "#070b1c",
+  "loggingBehavior": "production",
+  "server": { "androidScheme": "https" },
+  "android": { "loggingBehavior": "production" }
+}

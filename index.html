@@ -204,7 +204,7 @@ function angDiff(a,b){let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;r
 const Snd=(()=>{let ctx,master,windF,windG,fireG,fireF,noise,on=store.get('snd',true),delay,mT=2,lastFlap=0;
   const HIC=[0,1,4,5,7,8,11,12];
   function init(){if(ctx||!on)return;try{ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
-    master=ctx.createGain();master.gain.value=.75;master.connect(ctx.destination);
+    master=ctx.createGain();master.gain.value=.4;master.connect(ctx.destination);
     const len=ctx.sampleRate*2;noise=ctx.createBuffer(1,len,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
     const nz=()=>{const s=ctx.createBufferSource();s.buffer=noise;s.loop=true;return s};
     const w=nz();windF=ctx.createBiquadFilter();windF.type='bandpass';windF.frequency.value=500;windF.Q.value=.6;windG=ctx.createGain();windG.gain.value=0;w.connect(windF);windF.connect(windG);windG.connect(master);w.start();
@@ -217,7 +217,7 @@ const Snd=(()=>{let ctx,master,windF,windG,fireG,fireF,noise,on=store.get('snd',
   function env(g,t,a,pk,d){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
   function tone(fr,t,dur,pk,type,toDelay){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'triangle';o.frequency.value=fr;o.connect(g);g.connect(master);if(toDelay)g.connect(delay);env(g,t,.01,pk,dur);o.start(t);o.stop(t+dur+.1)}
   function burst(t,dur,pk,fr,q){const s=ctx.createBufferSource();s.buffer=noise;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=fr;f.Q.value=q||1;const g=ctx.createGain();s.connect(f);f.connect(g);g.connect(master);env(g,t,.005,pk,dur);s.start(t,Math.random());s.stop(t+dur+.1)}
-  return{init,resume,get on(){return on},setOn(b){on=b;store.set('snd',b);if(b)init();if(ctx)master.gain.value=b?.75:0},
+  return{init,resume,get on(){return on},setOn(b){on=b;store.set('snd',b);if(b)init();if(ctx)master.gain.value=b?.4:0},
     update(dt,o){if(!ctx||!on)return;const t=ctx.currentTime;windG.gain.setTargetAtTime(clamp(o.speed/130,0,1)*.55*(o.paused?0:1),t,.15);windF.frequency.setTargetAtTime(280+o.speed*7,t,.15);
       fireG.gain.setTargetAtTime(o.fire&&!o.paused?.5:0,t,.06);fireF.frequency.setTargetAtTime(500+Math.random()*500,t,.05);
       mT-=dt;if(mT<=0&&!o.paused){mT=1.1+Math.random()*2.6;const base=146.8*Math.pow(2,(HIC[(Math.random()*HIC.length)|0]+(Math.random()<.4?12:0))/12);tone(base,t+.02,2.4,.09+(o.night?.03:0),'triangle',true)}},
@@ -725,6 +725,13 @@ function frame(t){requestAnimationFrame(frame);const raw=Math.min((t-last)/1000,
   Snd.update(dt,{speed:D.speed,fire:D.fire,night:UNIGHT.value>.5,paused:G.paused||G.phase==='menu'&&false});
   R.render(scene,cam)}
 
+window.kdBack=()=>{ // Android geri tuşu: true = oyun işledi, false = uygulamadan çık
+  if(!G.ready)return false;
+  if(!$('help').classList.contains('hide')){show('help',false);return true}
+  if(!$('disc').classList.contains('hide')){show('disc',false);show('menu',true);return true}
+  if(G.phase==='play'){if(G.paused)toMenu();else pauseGame(true);return true}
+  if(G.phase==='result'){toMenu();return true}
+  return false};
 boot().catch(e=>{$('loadTxt').textContent='Hata: '+(e&&e.message||e);console.error(e)});
 window.__kd={camPos,G,D,W,scene,cam,R,get dragon(){return dragon},EN,startMode,applyTod,get RING(){return RING},get WV(){return WV},fx:()=>fx};
 </script>
