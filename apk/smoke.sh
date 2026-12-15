@@ -27,13 +27,14 @@ adb logcat -c
 adb shell am start -W -n $ACT | grep -E "Status|TotalTime"
 for t in 15 30 45; do sleep 15; shot "yukleme-$t"s; done
 echo "odak: $(focus)"
+tap_t "got it" && sleep 3
 tap_t "anladim" && sleep 3
 shot "menu"
 adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS|TOTAL:" | head -2
 adb shell dumpsys gfxinfo $PKG | grep -E "Total frames|Janky" | head -2
 
 note "3) OYUN: serbest ucus, parmakla surukle, ates"
-tap_t "serbest ucus" && sleep 25
+tap_t "serbest ucus" && sleep 30
 shot "oyun-basladi"
 # soldaki cubuk bolgesi (yatay ekran, sol alt) ve ATES dugmesi (sag alt)
 W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); SW=${W%x*}; SH=${W#*x}
