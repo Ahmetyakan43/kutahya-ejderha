@@ -84,6 +84,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #vig{position:fixed;inset:0;z-index:9;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,30,.55));opacity:0;transition:opacity .25s}
 @media (hover:hover) and (pointer:fine){#stick,#btnFire,#btnBoost{display:none}}
 body.kb #stick,body.kb #btnFire,body.kb #btnBoost{display:none}
+body.touch #stick,body.touch #btnFire,body.touch #btnBoost{display:block!important}
+@media (max-aspect-ratio:1/1){.info{top:calc(var(--sat) + clamp(120px,34vw,170px));max-width:92vw}.hp{width:34vw}#btnPause{top:calc(var(--sat) + clamp(120px,34vw,170px) + 50px)}#toast{top:34%}.modes{grid-template-columns:1fr}.mode{min-height:0}.mode small{display:block}}
+@media (max-height:520px){.panel{padding:10px 14px;border-radius:14px}.title{font-size:clamp(20px,5vh,30px)}.sub{margin:2px 0 8px;font-size:12px}.modes{gap:8px;margin-bottom:8px}.mode{min-height:0;padding:9px 12px;gap:3px}.mode strong{font-size:15px}.mode small{font-size:11.5px}.set{margin:4px 0;gap:6px}.set select{min-height:34px}.btn{min-height:40px}.credit{display:none}.skin{width:36px;height:36px}.big{font-size:22px}.stats{margin:6px 0}.lab{font-size:11px}#hud .hp{width:min(190px,30vw)}.stat b{font-size:17px}}
+@media (max-height:520px) and (max-width:900px){.modes{grid-template-columns:repeat(3,1fr)}.mode small{display:none}}
 .big{font-size:clamp(24px,5vw,40px);font-weight:800;letter-spacing:.08em;margin:0 0 6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
 .stat{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -649,15 +653,16 @@ function buildDiscList(){const l=$('discList');l.innerHTML='';const n=Object.key
 /* ---- girdi ---- */
 const keys={};
 function initUi(){
+  addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){document.body.classList.add('touch');document.body.classList.remove('kb')}},{capture:true});if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch');
   addEventListener('keydown',e=>{keys[e.code]=1;document.body.classList.add('kb');Snd.init();Snd.resume();if(e.code==='Escape'||e.code==='KeyP'){if(G.phase==='play')pauseGame(!G.paused)}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});
   addEventListener('keyup',e=>{keys[e.code]=0});
   const st={id:null,x:0,y:0},se=$('stick'),kn=$('knob');
   const mv=e=>{const r=se.getBoundingClientRect(),dx0=(e.clientX-(r.left+r.width/2))/(r.width/2),dy0=(e.clientY-(r.top+r.height/2))/(r.height/2),l=Math.hypot(dx0,dy0),k=l>1?1/l:1,dx=dx0*k,dy=dy0*k;
     st.x=Math.abs(dx)<.08?0:dx;st.y=Math.abs(dy)<.08?0:-dy;kn.style.transform=`translate(${dx*r.width*.3}px,${dy*r.height*.3}px)`;inp.sx=st.x;inp.sy=st.y};
-  se.addEventListener('pointerdown',e=>{st.id=e.pointerId;se.setPointerCapture(e.pointerId);mv(e);Snd.init();Snd.resume()});
+  se.addEventListener('pointerdown',e=>{st.id=e.pointerId;try{se.setPointerCapture(e.pointerId)}catch(_){}mv(e);Snd.init();Snd.resume()});
   se.addEventListener('pointermove',e=>{if(e.pointerId===st.id)mv(e)});
   for(const ev of['pointerup','pointercancel'])se.addEventListener(ev,e=>{if(e.pointerId===st.id){st.id=null;st.x=st.y=0;inp.sx=inp.sy=0;kn.style.transform=''}});
-  const hold=(id,k)=>{const el=$(id);el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);inp[k]=true;el.classList.add('on');Snd.init();Snd.resume()});for(const ev of['pointerup','pointercancel'])el.addEventListener(ev,()=>{inp[k]=false;el.classList.remove('on')})};
+  const hold=(id,k)=>{const el=$(id);el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}inp[k]=true;el.classList.add('on');Snd.init();Snd.resume()});for(const ev of['pointerup','pointercancel'])el.addEventListener(ev,()=>{inp[k]=false;el.classList.remove('on')})};
   hold('btnFire','fire');hold('btnBoost','boost');
   $('btnPause').addEventListener('pointerdown',()=>pauseGame(true));
   $('bFree').onclick=()=>startMode('free');$('bRings').onclick=()=>startMode('rings');$('bWaves').onclick=()=>startMode('waves');
